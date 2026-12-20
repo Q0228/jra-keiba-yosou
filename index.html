@@ -12,7 +12,7 @@
 </section>
 <section><h2>出走馬データ</h2><p class="muted">近走着順は新しい順に最大5走（例：2/1/4/3/6）。未入力の評価項目は中立値。距離・馬場・騎手は0〜10点を手入力します。</p>
 <div class="notice" style="margin:12px 0 16px;padding:13px">
-<h3 style="margin:0 0 7px">出馬表をかんたん取り込み <span class="pill">v1.2</span></h3>
+<h3 style="margin:0 0 7px">出馬表をかんたん取り込み <span class="pill">v1.3</span></h3>
 <p class="muted" style="margin:6px 0">JRA公式出馬表の表を選択・コピーして、下の欄に貼り付けてください。馬番・馬名・単勝オッズ・騎手・近走を読み取り、確認後に登録します。</p>
 <div style="background:white;border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0">
 <strong>PDF出馬表を読み込む</strong>
@@ -180,7 +180,7 @@ $('quickExample').onclick=()=>{clipboardTable=null;$('quickText').value='1 サ�
 $('applyQuick').onclick=()=>{
  if(!pendingImport)return;
  if(!confirm(pendingImport.horses.length+'頭を取り込み、現在の出走馬だけを置き換えますか？ 収支履歴は変更されません。'))return;
- horses=pendingImport.horses;source=pendingImport.format.startsWith('PDF')?'PDF取り込み':'出馬表コピー';renderHorses();invalidate();persist();
+ horses=pendingImport.horses;source=pendingImport.format.includes('PDF')?'PDF取り込み':'出馬表コピー';renderHorses();invalidate();persist();
  $('quickStatus').textContent=horses.length+'頭を取り込みました。出走馬表で修正できます。';$('applyQuick').disabled=true;pendingImport=null;
 };
 
@@ -261,9 +261,66 @@ function pdfJraLayout(tokens){
  }
  return best;
 }
+function pdfOfficialPrint(tokens){
+ // JRA 印刷用PDF: 縦に分かれた「馬」「番」、中央揃えの見出し、4つの横並び過去走欄
+ const nameH=tokens.find(t=>t.s.includes('馬名')&&t.s.includes('単勝'));
+ if(!nameH)return [];
+ const near=tokens.filter(t=>Math.abs(t.y-nameH.y)<29);
+ const numH=near.find(t=>t.s==='馬番')||near.find(t=>t.s==='馬'&&near.some(b=>b.s==='番'&&Math.abs(b.x-t.x)<2&&b.y<t.y&&t.y-b.y<13));
+ const jH=near.find(t=>t.s==='騎手名'||t.s==='騎手');
+ const ph=near.filter(t=>/^(前走|前々走|[345]走前)$/.test(t.s)).sort((a,b)=>a.x-b.x);
+ if(!numH||!jH||ph.length<3||numH.x>=nameH.x||nameH.x>=jH.x)return [];
+ const centers=ph.map(t=>t.x+t.w/2);
+ const d=centers.slice(1).map((x,i)=>x-centers[i]).sort((a,b)=>a-b);
+ const spacing=d[Math.floor(d.length/2)],pastStart=centers[0]-spacing/2;
+ const jockeyStart=jH.x+jH.w/2-(pastStart-(jH.x+jH.w/2))-3;
+ const hBottom=Math.min(...near.filter(t=>['前走','騎手名','プレレーティング','馬主名 / 調教師名 / 血統','番'].includes(t.s)).map(t=>t.y));
+ const cutoff=Number.isFinite(hBottom)?hBottom-2:nameH.y-25;
+ const numX=numH.x+numH.w/2;
+ const anchors=tokens.filter(t=>t.y<cutoff&&Math.abs(t.x+t.w/2-numX)<Math.max(3,numH.w*.75)&&/^([1-9]|1[0-8])$/.test(t.s)).sort((a,b)=>b.y-a.y);
+ if(anchors.length<2||anchors.length>18||anchors.some((a,i)=>i&&+a.s!==+anchors[i-1].s+1))return [];
+ const a=[];
+ for(let i=0;i<anchors.length;i++){
+  const row=anchors[i], top=i?(anchors[i-1].y+row.y)/2:Math.min(cutoff,row.y+(row.y-anchors[i+1].y)*.65);
+  const bottom=i+1<anchors.length?(row.y+anchors[i+1].y)/2:row.y-(anchors[i-1].y-row.y)*.65;
+  const band=tokens.filter(t=>t.y<=top&&t.y>bottom);
+  let hCells=band.filter(t=>t.x>numX+4&&t.x<jockeyStart);
+  let name='',odds='',scratched=false;
+  // Horse name is the first katakana item, independent of centered heading.
+  for(const t of [...hCells].sort((a,b)=>b.y-a.y||a.x-b.x)){
+   const raw=t.s.replace(/^[○●◎◯▲△☆外地]+\s*/,'');
+   const m=raw.match(/^([ァ-ヺー・A-Za-z][ァ-ヺー・A-Za-z.'-]{1,29})(?:$|\s|\d)/);
+   if(m&&nameOK(m[1])){name=m[1];break}
+  }
+  if(!name)return [];
+  const body=pdfColumnText(hCells);
+  const m=body.replace(/\s+/g,'').match(/(\d{1,4}(?:\.\d+)?)\(\d{1,2}番人気\)/);
+  if(m&&+m[1]>=1)odds=+m[1];
+  scratched=/出走取消|競走除外|^取消$/m.test(body);
+  // Current jockey is directly below 斤量, not any past-race jockey.
+  const jl=pdfLines(band.filter(t=>t.x>=jockeyStart&&t.x<pastStart));
+  let jockey='';
+  const weight=jl.findIndex(r=>/\d{2}(?:\.\d+)?\s*kg/i.test(pdfLineText(r)));
+  if(weight>=0&&jl[weight+1]){
+   const x=pdfLineText(jl[weight+1]).replace(/^[▲△☆◇★]\s*/,'');
+   if(/[\p{Script=Han}\p{Script=Katakana}A-Za-z]/u.test(x)&&!/^\d+$/.test(x))jockey=x;
+  }
+  jockey=jockey.replace(/⻄/g,'西').replace(/⻲/g,'亀').replace(/⼾|戶/g,'戸');
+  const past=[];
+  for(let k=0;k<centers.length;k++){
+   const lo=k?(centers[k-1]+centers[k])/2:pastStart,hi=k+1<centers.length?(centers[k]+centers[k+1])/2:centers[k]+spacing/2;
+   const p=band.filter(t=>t.x>=lo&&t.x<hi).find(t=>/^([1-9]|1[0-8])\s*着$/.test(t.s));
+   if(p)past.push(parseInt(p.s,10));
+  }
+  a.push({...blank(+row.s),number:+row.s,name,odds,jockey,past:past.join('/'),scratched});
+ }
+ return a;
+}
+
 function parsePdfData(items){
  const tokens=pdfTokens(items), text=pdfLines(tokens).map(r=>pdfLineText(r)).join('\n'), original=items.map(i=>i.str+(i.hasEOL?'\n':' ')).join('');
- let list=pdfJraLayout(tokens), format='PDF表';
+ let list=pdfOfficialPrint(tokens), format='JRA印刷用PDF';
+ if(!list.length){list=pdfJraLayout(tokens);format='PDF表';}
  if(!list.length){list=pdfLabeled(text);format='PDF項目';}
  if(!list.length){for(const t of [text,original]){try{const data=parseQuick(t);list=data.horses;format='PDFテキスト';break}catch{}}}
  if(!list.length)return {text, data:null};
