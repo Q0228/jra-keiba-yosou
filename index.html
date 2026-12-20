@@ -6,13 +6,13 @@
 <header><div class="inner"><span>RACE ANALYTICS / CENTRAL JAPAN</span><h1>JRA競馬予想ラボ</h1><p>出走馬の比較・予想候補・収支をひとつの画面に</p></div></header>
 <main>
 <section><div class="row" style="justify-content:space-between"><h2>レース情報</h2><span class="pill" id="src">手入力</span></div><div class="fields">
-<label>開催日<input id="date" type="date"></label><label>競馬場<select id="track"><option>東京</option><option>中山</option><option>京都</option><option>阪神</option><option>中京</option><option>新潟</option><option>福島</option><option>札幌</option><option>函館</option><option>小倉</option></select></label><label>レース<select id="race"></select></label><label>馬場<select id="surface"><option>芝</option><option>ダート</option><option>障害</option></select></label><label>距離 (m)<input id="distance" type="number" min="800" max="5000" value="1600"></label><label>レース名<input id="title" placeholder="例：メインレース"></label></div>
+<label>開催日<input id="date" type="date"></label><label>競馬場<select id="track"><option>東京</option><option>中山</option><option>京都</option><option>阪神</option><option>中京</option><option>新潟</option><option>福島</option><option>札幌</option><option>函館</option><option>小倉</option></select></label><label>レース<select id="race"></select></label><label>馬場<select id="surface"><option>芝</option><option>ダート</option><option>障害</option></select></label><label>馬場状態<select id="going"><option value="">不明・未指定</option><option>良</option><option>稍重</option><option>重</option><option>不良</option></select></label><label>距離 (m)<input id="distance" type="number" min="800" max="5000" value="1600"></label><label>レース名<input id="title" placeholder="例：メインレース"></label></div>
 <div class="row" style="margin-top:12px"><button id="demo">サンプルレース</button><a href="https://www.jra.go.jp/" target="_blank" rel="noopener">JRA公式サイト</a></div>
 <div class="notice">無料版：JRA出馬表のPDF選択・コピー貼り付け・CSV・手入力で登録できます。公式データの自動取得は行いません。</div>
 </section>
 <section><h2>出走馬データ</h2><p class="muted">近走着順は新しい順に最大5走（例：2/1/4/3/6）。未入力の評価項目は中立値。距離・馬場・騎手は0〜10点を手入力します。</p>
 <div class="notice" style="margin:12px 0 16px;padding:13px">
-<h3 style="margin:0 0 7px">出馬表をかんたん取り込み <span class="pill">v2.0</span></h3>
+<h3 style="margin:0 0 7px">出馬表をかんたん取り込み <span class="pill">v2.1</span></h3>
 <p class="muted" style="margin:6px 0">PDFまたはJRA出馬表のコピーから、馬番・馬名・オッズ・騎手・近走着順を読み取ります。PDFの場合はレース情報も読み取り、確認後に登録します。</p>
 <div style="background:white;border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0">
 <strong>PDF出馬表を読み込む</strong>
@@ -32,11 +32,31 @@
 <div class="row"><label>オッズ反映比率 <select id="marketWeight"><option value="0">0% 能力評価のみ</option><option value=".25">25%</option><option value=".5" selected>50%（標準）</option><option value=".75">75%</option><option value="1">100% オッズのみ</option></select></label><button class="primary" id="analyze" style="margin-top:22px">予想を計算</button></div><div id="error" class="status" role="status"></div>
 </section>
 <section><h2>予想ランキング</h2><p class="muted">簡易統計推定・未学習モデル。取得できた詳細馬柱の比較指標を最大35%反映し、単勝確率は全馬で100%に正規化。複勝圏は通常の出走頭数に応じた上位2着または3着を推定します。</p><div id="results"><p class="muted">出走馬を登録し「予想を計算」を押してください。</p></div></section>
+<section><h2>タイム補正・独自スピード指数</h2>
+<p class="muted">基準タイム＝100。基準より1%速ければ指数110、1%遅ければ90。過去走を競馬場・芝／ダート・距離・馬場状態の基準と比較します。今回の馬場状態はレース情報で設定してください。</p>
+<div id="timingResultStatus" class="notice">予想を計算すると指数を表示します。</div>
+<div class="scroll"><table><thead><tr><th>馬番・馬名</th><th>スピード指数</th><th>対象走 / 場補正走</th><th>今回条件の換算タイム</th><th>基準充足度</th></tr></thead><tbody id="timingRows"></tbody></table></div>
+<p class="muted">同じ馬場種別・今回距離±400mの既走のみ。場補正できる走の換算タイム＝実タイム÷過去条件基準×今回条件基準。基準不足は「—」。共通基準（場補正なし）は低い重みで参考扱い。馬場・コース形態・年齢・クラス・展開による差を完全には補正できません。</p>
+<details><summary>各馬の指数計算根拠</summary><div id="timingRunDetails"></div></details>
+<h3>基準タイム管理</h3><p id="timingCount" class="muted"></p>
+<p class="muted">取り込んだ過去馬柱を重複除去して蓄積。開催日より前の記録のみを使い、過去走と同日のデータは除外。競馬場別基準は2日以上、共通基準は3日以上の日別中央値から計算（少数標本は参考）。公式標準タイムではありません。</p>
+<details><summary>手動基準タイムを設定する</summary>
+<div class="fields">
+<label>競馬場<select id="baseTrack"><option>東京</option><option>中山</option><option>京都</option><option>阪神</option><option>中京</option><option>新潟</option><option>福島</option><option>札幌</option><option>函館</option><option>小倉</option></select></label>
+<label>馬場<select id="baseSurface"><option>芝</option><option>ダート</option><option>障害</option></select></label>
+<label>距離(m)<input id="baseDistance" type="number" min="800" max="5000" step="1" value="1600"></label>
+<label>馬場状態<select id="baseGoing"><option value="">混合</option><option>良</option><option>稍重</option><option>重</option><option>不良</option></select></label>
+<label>基準日<input id="baseDate" type="date"></label>
+<label>基準タイム<input id="baseSeconds" placeholder="94.5 または 1:34.5" inputmode="decimal"></label>
+</div>
+<div class="row" style="margin:10px 0"><button id="timingUseRace">今回の条件を入力</button><button class="primary" id="timingSaveBase">基準を保存</button></div><div id="timingStatus" class="status" role="status"></div>
+<div class="scroll"><table><thead><tr><th>条件</th><th>状態</th><th>基準</th><th>基準日</th><th></th></tr></thead><tbody id="timingBaseRows"></tbody></table></div>
+</details><div class="row"><button id="timingRefExport">蓄積タイムCSV出力</button></div></section>
 <section><h2>展開・能力詳細分析</h2>
 <div id="paceSummary"><p class="muted">予想を計算すると展開を表示します。</p></div>
 <p class="muted">過去の最初の通過順位・頭数から脚質を分類し、先行勢の割合からペースを簡易推定。実際の展開を保証しません。</p>
 <div class="scroll"><table><thead><tr><th>馬番・馬名</th><th>脚質</th><th>同距離平均タイム</th><th>近距離平均3F</th><th>距離適性点</th><th>馬場適性点</th><th>父</th><th>父系参考点</th><th>馬体重 / 増減</th><th>斤量 / 前走比</th><th>レーティング</th></tr></thead><tbody id="advancedRows"></tbody></table></div>
-<p class="muted">タイムは同距離・同馬場種別、3Fは同馬場±200mで比較。競馬場・馬場状態や展開の差は補正していません。適性は過去着順と頭数による0〜100点。父系参考点は今回の他の同父馬に対象成績が2走以上ある場合だけ。馬体重は過去3着以内時の平均との差を表示（良否は断定せず得点化しない）。斤量差とレーティングは限定的に加味。データ不足は「—」で表示します。</p>
+<p class="muted">この表のタイムは未補正の同距離・同馬場種別平均。3Fは同馬場±200mで比較し、別欄の独自スピード指数を能力点に反映します。適性は過去着順と頭数による0〜100点。父系参考点は今回の他の同父馬に対象成績が2走以上ある場合だけ。馬体重は過去3着以内時の平均との差を表示（良否は断定せず得点化しない）。斤量差とレーティングは限定的に加味。データ不足は「—」で表示します。</p>
 <h3>詳細馬柱（最大4走）</h3><div id="pastDetails"></div></section>
 <section><h2>6種類の馬券候補</h2><div id="bets" class="bets"><p class="muted">予想計算後に表示されます。</p></div><p class="muted">候補は推定的中確率順。組合せオッズがないため、単勝以外の期待値は算出しません。購入推奨・利益保証ではありません。</p></section>
 <section><h2>予想精度の検証</h2>
@@ -58,13 +78,13 @@
 const $=id=>document.getElementById(id), KEY='jra-lab-cloud-v1', marks=['◎','○','▲','△','△'], fmt=n=>Number(n).toLocaleString('ja-JP'), pct=n=>(n*100).toFixed(1)+'%', yen=n=>fmt(n)+'円';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const blank=n=>({number:n,name:'',jockey:'',odds:'',past:'',distance:'',surface:'',rider:'',scratched:false});
-const raceKeys=['date','track','race','surface','distance','title','marketWeight'];
+const raceKeys=['date','track','race','surface','going','distance','title','marketWeight'];
 for(let i=1;i<=12;i++)$('race').add(new Option(i+'R',String(i)));
 $('date').value=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());
-let horses=[blank(1),blank(2),blank(3)], records=[], predictions=[], source='手入力', result=null;
-function persist(){try{localStorage.setItem(KEY,JSON.stringify({race:Object.fromEntries(raceKeys.map(k=>[k,$(k).value])),horses,records,predictions,source}));}catch(e){$('recordStatus').textContent='端末保存に失敗しました。バックアップを保存してください。'}}
-function restoreState(obj){if(!obj||!Array.isArray(obj.horses)||!Array.isArray(obj.records)||obj.horses.length>18)throw Error('バックアップ形式が違います');horses=obj.horses.map((h,i)=>({...blank(i+1),...h}));records=obj.records.filter(r=>r&&typeof r==='object'&&Number.isInteger(r.stake)&&r.stake>=0&&(r.payout===null||Number.isInteger(r.payout)&&r.payout>=0));for(const k of raceKeys)if(obj.race&&obj.race[k]!=null)$(k).value=String(obj.race[k]);predictions=normalizePredictions(obj.predictions);source=String(obj.source||'手入力');renderHorses();renderHistory();renderVerification();invalidate();persist();}
-function invalidate(){result=null;$('paceSummary').innerHTML='<p class="muted">予想を計算すると展開を表示します。</p>';$('advancedRows').innerHTML='';$('pastDetails').innerHTML='';$('results').innerHTML='<p class="muted">「予想を計算」を押してください。</p>';$('bets').innerHTML='<p class="muted">予想計算後に表示されます。</p>';}
+let horses=[blank(1),blank(2),blank(3)], records=[], predictions=[], timingSamples=[], timingManual=[], source='手入力', result=null;
+function persist(){try{localStorage.setItem(KEY,JSON.stringify({race:Object.fromEntries(raceKeys.map(k=>[k,$(k).value])),horses,records,predictions,timingSamples,timingManual,source}));}catch(e){$('recordStatus').textContent='端末保存に失敗しました。バックアップを保存してください。'}}
+function restoreState(obj){if(!obj||!Array.isArray(obj.horses)||!Array.isArray(obj.records)||obj.horses.length>18)throw Error('バックアップ形式が違います');horses=obj.horses.map((h,i)=>({...blank(i+1),...h}));records=obj.records.filter(r=>r&&typeof r==='object'&&Number.isInteger(r.stake)&&r.stake>=0&&(r.payout===null||Number.isInteger(r.payout)&&r.payout>=0));for(const k of raceKeys)if(obj.race&&obj.race[k]!=null)$(k).value=String(obj.race[k]);predictions=normalizePredictions(obj.predictions);timingSamples=mergeTimingSamples([],Array.isArray(obj.timingSamples)?obj.timingSamples:[]);timingManual=normalizeManualBases(obj.timingManual);renderTimingSettings();source=String(obj.source||'手入力');renderHorses();renderHistory();renderVerification();invalidate();persist();}
+function invalidate(){result=null;$('timingResultStatus').textContent='予想を計算すると指数を表示します。';$('timingRows').innerHTML='';$('timingRunDetails').innerHTML='';$('paceSummary').innerHTML='<p class="muted">予想を計算すると展開を表示します。</p>';$('advancedRows').innerHTML='';$('pastDetails').innerHTML='';$('results').innerHTML='<p class="muted">「予想を計算」を押してください。</p>';$('bets').innerHTML='<p class="muted">予想計算後に表示されます。</p>';}
 function renderHorses(){$('src').textContent=source;$('horses').innerHTML=horses.map((h,i)=>'<tr>'+['number','name','jockey','odds','past','distance','surface','rider'].map(k=>{let n=['number','odds','distance','surface','rider'].includes(k), range=k==='number'?' min="1" max="18" step="1"':k==='odds'?' min="1" step="0.1"':' min="0" max="10" step="0.1"';return '<td><input aria-label="'+esc({number:'馬番',name:'馬名',jockey:'騎手',odds:'単勝オッズ',past:'近走',distance:'距離評価',surface:'馬場評価',rider:'騎手評価'}[k])+'" class="'+k+'" data-i="'+i+'" data-k="'+k+'" type="'+(n?'number':'text')+'" '+(n?range:'')+' value="'+esc(h[k])+'"></td>'}).join('')+'<td><input aria-label="取消" type="checkbox" data-i="'+i+'" data-k="scratched" '+(h.scratched?'checked':'')+'></td><td><button class="danger" data-delete="'+i+'">削除</button></td></tr>').join('');}
 $('horses').addEventListener('input',e=>{let t=e.target;if(t.dataset.k){horses[+t.dataset.i][t.dataset.k]=t.type==='checkbox'?t.checked:t.value;if(['name','number'].includes(t.dataset.k))horses[+t.dataset.i].detail=null;source='編集済み';$('src').textContent=source;invalidate();persist()}});
 $('horses').addEventListener('click',e=>{if(e.target.dataset.delete!==undefined){horses.splice(+e.target.dataset.delete,1);source='編集済み';renderHorses();invalidate();persist()}});
@@ -176,7 +196,7 @@ function parseQuick(text,html=''){
  const clean=validate(list).map(h=>({...h,past:h.past.join('/'),odds:h.odds??'',distance:h.distance??'',surface:h.surface??'',rider:h.rider??''})).sort((a,b)=>a.number-b.number);
  return {horses:clean,format};
 }
-const RACE_META_LABELS={date:'開催日',track:'競馬場',race:'レース番号',surface:'馬場',distance:'距離',title:'レース名'};
+const RACE_META_LABELS={date:'開催日',track:'競馬場',race:'レース番号',surface:'馬場',going:'馬場状態',distance:'距離',title:'レース名'};
 function pdfRaceMeta(text){
  const lines=normal(text).split(/\r?\n/).filter(Boolean);
  const end=lines.findIndex(l=>/馬名\s*[/／]|過去[45]走成績|単勝オッズ\s*\(人気\)/.test(l));
@@ -209,6 +229,7 @@ function pdfRaceMeta(text){
   else if(/^\s*[（(]?\s*芝/.test(s))result.surface='芝';
   else if(/^\s*[（(]?\s*(?:ダート|ダ)/.test(s))result.surface='ダート';
  }
+ const gm=t.match(/(?:馬場(?:状態)?\s*[:：]?\s*|芝\s*[:：]\s*|ダート\s*[:：]\s*)(不良|稍重|重|良)(?=\s|$|[、,）)])/);if(gm)result.going=gm[1];
  return result;
 }
 function raceMetaPreview(meta){
@@ -238,8 +259,8 @@ $('quickExample').onclick=()=>{clipboardTable=null;$('quickText').value='1 サ�
 $('applyQuick').onclick=()=>{
  if(!pendingImport)return;
  if(!confirm(pendingImport.horses.length+'頭を取り込み、現在の出走馬'+(pendingImport.race?'・読み取れたレース情報':'')+'を置き換えますか？ 収支履歴は変更されません。'))return;
- if(pendingImport.race){for(const k of Object.keys(RACE_META_LABELS)){if(pendingImport.race[k])$(k).value=pendingImport.race[k]}}
- horses=pendingImport.horses;source=pendingImport.format.includes('PDF')?'PDF取り込み':'出馬表コピー';renderHorses();invalidate();persist();
+ if(pendingImport.race){$('going').value=pendingImport.race.going||'';for(const k of Object.keys(RACE_META_LABELS)){if(pendingImport.race[k])$(k).value=pendingImport.race[k]}}
+ horses=pendingImport.horses;rememberTiming(horses);source=pendingImport.format.includes('PDF')?'PDF取り込み':'出馬表コピー';renderHorses();invalidate();persist();
  $('quickStatus').textContent=horses.length+'頭を取り込みました。出走馬表・レース情報で修正できます。';$('applyQuick').disabled=true;pendingImport=null;
 };
 
@@ -446,7 +467,7 @@ function numSafe(v,min,max){if(v==null||v==='')return null;const n=Number(v);ret
 function normalizeDetails(d){
  if(!d||typeof d!=='object')return null;
  const str=(v)=>String(v??'').slice(0,100);
- const runs=(Array.isArray(d.runs)?d.runs:[]).slice(0,4).map(r=>({date:str(r.date),distance:numSafe(r.distance,800,5000),surface:['芝','ダート','障害'].includes(r.surface)?r.surface:'',going:str(r.going),track:str(r.track),finish:numSafe(r.finish,1,18),field:numSafe(r.field,1,18),time:numSafe(r.time,40,600),f3:numSafe(r.f3,20,65),positions:(Array.isArray(r.positions)?r.positions:[]).map(x=>numSafe(x,1,18)).filter(x=>x!==null).slice(0,4),rating:numSafe(r.rating,40,160),weight:numSafe(r.weight,250,700),burden:numSafe(r.burden,30,75)}));
+ const runs=(Array.isArray(d.runs)?d.runs:[]).slice(0,5).map(r=>({date:str(r.date),distance:numSafe(r.distance,800,5000),surface:['芝','ダート','障害'].includes(r.surface)?r.surface:'',going:str(r.going),track:str(r.track),finish:numSafe(r.finish,1,18),field:numSafe(r.field,1,18),time:numSafe(r.time,40,600),f3:numSafe(r.f3,20,65),positions:(Array.isArray(r.positions)?r.positions:[]).map(x=>numSafe(x,1,18)).filter(x=>x!==null).slice(0,4),rating:numSafe(r.rating,40,160),weight:numSafe(r.weight,250,700),burden:numSafe(r.burden,30,75)}));
  return {sire:str(d.sire),dam:str(d.dam),damsire:str(d.damsire),weight:numSafe(d.weight,250,700),change:numSafe(d.change,-100,100),burden:numSafe(d.burden,30,75),rating:numSafe(d.rating,40,160),runs};
 }
 function pastDetailFromTokens(cells){
@@ -481,7 +502,7 @@ function raceAnalysis(a,meta){
   const style=early===null?'不明':leads>=Math.ceil(styleData.length/2)?'逃げ':early<=.34?'先行':early<=.70?'差し':'追込';
   const speed=average(exact.filter(r=>r.time!==null).map(r=>r.time));
   const f3=average(close.filter(r=>r.f3!==null).map(r=>r.f3));
-  const q=rs=>weighted(rs.map((r,i)=>[formQuality(r),4-i]));
+  const q=rs=>weighted(rs.map((r,i)=>[formQuality(r),5-i]));
   const distanceScore=q(close),surfaceScore=q(same);
   const last=runs[0],burdenDiff=last?.burden!=null&&d.burden!=null?d.burden-last.burden:null;
   const goodWeights=runs.filter(r=>r.finish<=3&&r.weight!==null).map(r=>r.weight), goodWeight=average(goodWeights);
@@ -508,13 +529,13 @@ function advancedScore(h,rankScore){
  const p=h.profile,w=h.past.map((_,i)=>5-i);
  const form=w.length?h.past.reduce((s,r,i)=>s+w[i]*rankScore(r),0)/w.reduce((s,x)=>s+x,0):50;
  const base=.55*form+.20*(h.distance??(p.distanceScore===null?5:p.distanceScore/10))*10+.15*(h.surface??(p.surfaceScore===null?5:p.surfaceScore/10))*10+.10*(h.rider??5)*10;
- const factors=[[p.speedScore,30],[p.f3Score,25],[p.ratingScore,25],[p.pedigree,5],[p.paceFit,10],[p.burdenScore,5]],extra=weighted(factors);
+ const factors=[[p.speedScore,30*(p.speedConfidence??0)],[p.f3Score,25],[p.ratingScore,25],[p.pedigree,5],[p.paceFit,10],[p.burdenScore,5]],extra=weighted(factors);
  const share=.35*factors.filter(([v])=>v!==null&&Number.isFinite(v)).reduce((sum,[v,w])=>sum+w,0)/100;
  return extra===null?base:(1-share)*base+share*extra;
 }
 function valDisplay(v,d=1,suffix=''){return v===null||v===undefined?'—':typeof v==='number'?v.toFixed(d)+suffix:esc(v)}
 function signed(v,suffix=''){return v==null?'—':(v>0?'+':'')+v+suffix}
-function runTime(t){if(t==null)return '—';return (t>=60?Math.floor(t/60)+':':'')+(t%60).toFixed(1).padStart(t>=60?4:1,'0')}
+function runTime(t){if(t==null||!Number.isFinite(t))return '—';const n=Math.round(t*10),m=Math.floor(n/600);return (m?m+':':'')+(n%600/10).toFixed(1).padStart(m?4:1,'0')}
 function renderAdvanced(a,pace){
  const count=pace.styleCounts;
  $('paceSummary').innerHTML='<div class="card"><small>想定ペース</small><b>'+esc(pace.pace)+'</b></div><div class="cards">'+Object.entries(count).map(([k,v])=>'<div class="card"><small>'+k+'</small><b>'+v+'頭</b></div>').join('')+'</div>';
@@ -522,13 +543,119 @@ function renderAdvanced(a,pace){
  $('pastDetails').innerHTML=a.filter(h=>h.profile.runs.length||h.profile.detail.sire).map(h=>{const p=h.profile,d=p.detail;return '<details style="padding:8px 0;border-bottom:1px solid var(--line)"><summary>'+h.number+' '+esc(h.name)+' ・ '+esc(p.style)+'</summary><p class="muted">父 '+esc(d.sire||'—')+' ／ 母 '+esc(d.dam||'—')+' ／ 母父 '+esc(d.damsire||'—')+'</p><div class="scroll"><table><thead><tr><th>日付</th><th>競馬場</th><th>距離・馬場</th><th>馬場状態</th><th>着順</th><th>タイム</th><th>上がり3F</th><th>通過順</th><th>斤量</th><th>馬体重</th><th>指数</th></tr></thead><tbody>'+d.runs.map(r=>'<tr><td>'+esc(r.date||'—')+'</td><td>'+esc(r.track||'—')+'</td><td>'+valDisplay(r.distance,0,'m')+' '+esc(r.surface)+'</td><td>'+esc(r.going||'—')+'</td><td>'+valDisplay(r.finish,0)+' / '+valDisplay(r.field,0)+'</td><td>'+runTime(r.time)+'</td><td>'+valDisplay(r.f3,1)+'</td><td>'+esc(r.positions.join('-')||'—')+'</td><td>'+valDisplay(r.burden,1)+'</td><td>'+valDisplay(r.weight,0)+'</td><td>'+valDisplay(r.rating,0)+'</td></tr>').join('')+'</tbody></table></div></details>'}).join('')||'<p class="muted">詳細データはJRA印刷用PDFから取得してください。</p>';
 }
 
-function calculate(raw,market){let a=validate(raw).filter(h=>!h.scratched);if(a.length<2)throw Error('取消を除き2頭以上必要です');let haveOdds=a.every(h=>h.odds!==null);if(!haveOdds)market=0;const pace=raceAnalysis(a,{distance:$('distance').value,surface:$('surface').value});const rankScore=r=>Math.max(0,100*(1-(r-1)/12));a.forEach(h=>{h.score=advancedScore(h,rankScore);h.weight=Math.exp((h.score-50)/20)});let tw=a.reduce((s,h)=>s+h.weight,0),implied=haveOdds?a.reduce((s,h)=>s+1/h.odds,0):1;a.forEach(h=>{h.p=(1-market)*h.weight/tw+market*(haveOdds?1/h.odds/implied:0);h.place=0;h.ev=h.odds===null?null:h.p*h.odds;h.popularity=h.odds===null?null:1+a.filter(other=>other.odds!==null&&other.odds<h.odds).length});let maps={馬連:new Map,ワイド:new Map,三連複:new Map,三連単:new Map};let add=(kind,nums,p)=>{let key=nums.join('-');maps[kind].set(key,(maps[kind].get(key)||0)+p)};let combo=(...n)=>n.sort((x,y)=>x-y);let placeN=a.length<5?0:a.length<=7?2:3;
+const TIMING_TRACKS=['東京','中山','京都','阪神','中京','新潟','福島','札幌','函館','小倉'];
+const TIMING_SURFACES=['芝','ダート','障害'];
+const TIMING_GOINGS=['良','稍重','重','不良'];
+const TIMING_LIMIT=4000;
+function timingDate(s){const v=String(s??'');if(!/^20\d{2}-\d{2}-\d{2}$/.test(v))return '';const d=new Date(v+'T00:00:00Z');return Number.isFinite(+d)&&d.toISOString().slice(0,10)===v?v:''}
+function timingKey(x,going=true){return [x.track,x.surface,x.distance,going?x.going||'':''].join('|')}
+function cleanTiming(s){
+ if(!s||typeof s!=='object')return null;
+ const name=String(s.name??'').trim().slice(0,40),date=timingDate(s.date),track=String(s.track??''),surface=String(s.surface??''),distance=numSafe(s.distance,800,5000),time=numSafe(s.time,40,600),going=TIMING_GOINGS.includes(s.going)?s.going:'';
+ if(!name||!date||!TIMING_TRACKS.includes(track)||!TIMING_SURFACES.includes(surface)||!Number.isInteger(distance)||time===null||distance/time<8||distance/time>22)return null;
+ return {name,date,track,surface,distance,going,time};
+}
+function cleanManualBase(s){
+ if(!s||typeof s!=='object')return null;
+ const track=String(s.track??''),surface=String(s.surface??''),going=TIMING_GOINGS.includes(s.going)?s.going:'',distance=numSafe(s.distance,800,5000),time=numSafe(s.time,40,600),date=timingDate(s.date);
+ if(!TIMING_TRACKS.includes(track)||!TIMING_SURFACES.includes(surface)||!Number.isInteger(distance)||time===null||distance/time<8||distance/time>22||!date)return null;
+ return {track,surface,going,distance,time,date};
+}
+function timingSampleKey(s){return [s.name,s.date,s.track,s.surface,s.distance,s.going].join('|')}
+function mergeTimingSamples(existing,added){
+ const map=new Map();for(const raw of [...existing,...added]){const x=cleanTiming(raw);if(x)map.set(timingSampleKey(x),x)}
+ return [...map.values()].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,TIMING_LIMIT);
+}
+function normalizeManualBases(raw){
+ if(!Array.isArray(raw))return [];
+ const m=new Map();for(const r of raw){const x=cleanManualBase(r);if(x)m.set(timingKey(x)+'|'+x.date,x)}
+ return [...m.values()].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,500);
+}
+function timingFromHorses(hs){return hs.flatMap(h=>(normalizeDetails(h.detail)?.runs||[]).map(r=>cleanTiming({...r,name:h.name})).filter(Boolean))}
+function rememberTiming(hs){timingSamples=mergeTimingSamples(timingSamples,timingFromHorses(hs));renderTimingSettings()}
+function median(xs){if(!xs.length)return null;const a=[...xs].sort((a,b)=>a-b),m=Math.floor(a.length/2);return a.length%2?a[m]:(a[m-1]+a[m])/2}
+function dayReference(rows,minDays){
+ const days=new Map();for(const x of rows){if(!days.has(x.date))days.set(x.date,[]);days.get(x.date).push(x.time)}
+ if(days.size<minDays)return null;
+ return {time:median([...days.values()].map(median)),days:days.size,n:rows.length};
+}
+function findTimingReference(c, samples, manual, cutoff, excludeDate='',allowPooled=true){
+ if(!cutoff||!c||!TIMING_TRACKS.includes(c.track)||!TIMING_SURFACES.includes(c.surface)||!Number.isInteger(+c.distance))return null;
+ const base=manual.filter(b=>b.date<=cutoff&&b.track===c.track&&b.surface===c.surface&&b.distance===+c.distance);
+ // Manual exact-condition reference outranks automatic references. Manual generic reference uses no going adjustment.
+ const exactManual=c.going?base.find(b=>b.going===c.going):null;
+ if(exactManual)return {...exactManual,kind:'手動・条件一致',quality:1,course:true};
+ const rows=samples.filter(r=>r.date<cutoff&&r.date!==excludeDate&&r.surface===c.surface&&r.distance===+c.distance);
+ const local=rows.filter(r=>r.track===c.track);
+ if(c.going){
+  const ref=dayReference(local.filter(r=>r.going===c.going),2);
+  if(ref)return {...ref,kind:'蓄積・条件一致',quality:ref.days>=4?.90:.72,course:true};
+ }
+ const generic=base.find(b=>b.going==='');
+ if(generic)return {...generic,kind:'手動・馬場混合',quality:.85,course:true};
+ const localRef=dayReference(local,2);
+ if(localRef)return {...localRef,kind:'蓄積・馬場混合',quality:localRef.days>=4?.75:.58,course:true};
+ if(!allowPooled)return null;
+ // Pooled reference: distance/surface only. Never call it a racecourse correction.
+ if(c.going){const pooled=dayReference(rows.filter(r=>r.going===c.going),3);if(pooled)return {...pooled,kind:'共通・場補正なし',quality:.35,course:false}}
+ const pooled=dayReference(rows,3);
+ return pooled?{...pooled,kind:'共通・場補正なし',quality:.25,course:false}:null;
+}
+function timingIndexForRun(r,ref){
+ if(!ref||!r.time||!ref.time)return null;
+ const ratio=r.time/ref.time;
+ if(ratio<.8||ratio>1.2)return null;
+ return 100+1000*(1-ratio);
+}
+function addTimingProfiles(a,meta,samples=timingSamples,manual=timingManual){
+ const date=timingDate(meta.date),target={track:meta.track,surface:meta.surface,distance:Number(meta.distance),going:meta.going||''};
+ const pool=mergeTimingSamples(samples,timingFromHorses(a));
+ const targetRef=findTimingReference(target,pool,manual,date,'',false);
+ for(const h of a){
+  const p=h.profile;
+  const evaluated=p.detail.runs.map((r,i)=>{
+   if(!r.date||r.date>=date||r.surface!==target.surface||!r.distance||Math.abs(r.distance-target.distance)>400||!r.time)return {r,index:null,ref:null,weight:0};
+   const ref=findTimingReference(r,pool,manual,date,r.date,true),idx=timingIndexForRun(r,ref);
+   return {r,ref,index:idx,weight:idx===null?0:(5-i)*Math.max(.35,1-Math.abs(r.distance-target.distance)/600)*ref.quality};
+  });
+  const used=evaluated.filter(r=>r.index!==null),denom=used.reduce((s,r)=>s+r.weight,0);
+  const index=denom?used.reduce((s,r)=>s+r.index*r.weight,0)/denom:null,real=used.filter(r=>r.ref.course);
+  const confidence=used.length?used.reduce((s,r)=>s+r.ref.quality,0)/used.length:0;
+  const corrected=real.length&&targetRef?weighted(real.map(x=>[x.r.time/x.ref.time*targetRef.time,x.weight])):null;
+  p.timing={evaluated,index,confidence,corrected,n:used.length,courseN:real.length,targetRef};
+  // Index itself is unbounded, but the ability contribution is bounded and downweighted for weak references.
+  p.speedScore=index===null?null:clamp100(50+index-100);p.speedConfidence=confidence;
+ }
+ return {targetRef,nSamples:pool.filter(x=>date&&x.date<date).length,date};
+}
+function renderTimingSettings(){
+ $('timingCount').textContent='蓄積 '+timingSamples.length+'走分 ／ 手動基準 '+timingManual.length+'件（この端末に保存）';
+ $('timingBaseRows').innerHTML=timingManual.map((x,i)=>'<tr><td>'+esc(x.track)+' '+x.distance+'m '+esc(x.surface)+'</td><td>'+esc(x.going||'混合')+'</td><td>'+runTime(x.time)+'</td><td>'+esc(x.date)+'</td><td><button class="danger" data-timing-delete="'+i+'">削除</button></td></tr>').join('')||'<tr><td colspan="5">手動基準は未登録です。蓄積データの参考基準を使用します。</td></tr>';
+}
+function renderTiming(a,timing){
+ const ref=timing.targetRef;
+ $('timingResultStatus').textContent=ref?'今回条件の基準タイム '+runTime(ref.time)+'（'+ref.kind+(ref.days?'・'+ref.days+'日分':'')+'）。基準に対する相対評価です。':'今回条件の競馬場別基準が不足：補正タイムは未表示。指数は利用可能な過去走の基準からのみ計算します。';
+ $('timingRows').innerHTML=a.map(h=>{const t=h.profile.timing;return '<tr><td>'+h.number+' '+esc(h.name)+'</td><td>'+valDisplay(t.index,1)+'</td><td>'+t.n+' / '+t.courseN+'</td><td>'+runTime(t.corrected)+'</td><td>'+(t.n?Math.round(t.confidence*100)+'%':'—')+'</td></tr>'}).join('');
+ $('timingRunDetails').innerHTML=a.map(h=>{const t=h.profile.timing;return '<details style="border-bottom:1px solid var(--line);padding:7px 0"><summary>'+h.number+' '+esc(h.name)+'　指数 '+valDisplay(t.index,1)+'</summary><div class="scroll"><table><thead><tr><th>過去走</th><th>実タイム</th><th>基準</th><th>指数</th><th>基準の根拠</th></tr></thead><tbody>'+t.evaluated.map(x=>'<tr><td>'+esc(x.r.date)+' '+esc(x.r.track)+' '+esc(x.r.surface)+' '+valDisplay(x.r.distance,0,'m')+' '+esc(x.r.going)+'</td><td>'+runTime(x.r.time)+'</td><td>'+runTime(x.ref?.time)+'</td><td>'+valDisplay(x.index,1)+'</td><td>'+(x.ref?esc(x.ref.kind)+(x.ref.days?'・'+x.ref.days+'日':''):'対象外・不足')+'</td></tr>').join('')+'</tbody></table></div></details>'}).join('');
+}
+$('timingUseRace').onclick=()=>{for(const k of ['track','surface','distance','going','date'])$('base'+k[0].toUpperCase()+k.slice(1)).value=$(k).value;$('baseSeconds').focus()};
+$('timingSaveBase').onclick=()=>{
+ const value=$('baseSeconds').value.trim(),clock=value.match(/^(\d{1,2}):(\d{2}(?:\.\d+)?)$/);
+ const sec=clock&&+clock[2]<60?+clock[1]*60+ +clock[2]:!clock&&/^\d+(?:\.\d+)?$/.test(value)?Number(value):null;
+ const base=cleanManualBase({track:$('baseTrack').value,surface:$('baseSurface').value,distance:$('baseDistance').value,going:$('baseGoing').value,date:$('baseDate').value,time:sec});
+ if(!base){$('timingStatus').textContent='競馬場・距離・基準秒数（例 94.5 または 1:34.5）・基準日をご確認ください。';return;}
+ timingManual=normalizeManualBases([...timingManual,base]);renderTimingSettings();invalidate();persist();$('timingStatus').textContent='基準タイムを登録しました。予想を再計算してください。';
+};
+$('timingBaseRows').onclick=e=>{if(e.target.dataset.timingDelete!==undefined&&confirm('この手動基準だけを削除しますか？')){timingManual.splice(+e.target.dataset.timingDelete,1);renderTimingSettings();invalidate();persist()}};
+$('timingRefExport').onclick=()=>download('jra_timing_samples.csv','\uFEFF'+[['馬名','日付','競馬場','馬場','距離','馬場状態','走破秒'],...timingSamples.map(s=>[s.name,s.date,s.track,s.surface,s.distance,s.going,s.time])].map(r=>r.map(csvCell).join(',')).join('\r\n'),'text/csv;charset=utf-8');
+
+function calculate(raw,market){let a=validate(raw).filter(h=>!h.scratched);if(a.length<2)throw Error('取消を除き2頭以上必要です');let haveOdds=a.every(h=>h.odds!==null);if(!haveOdds)market=0;const meta={distance:$('distance').value,surface:$('surface').value,track:$('track').value,going:$('going').value,date:$('date').value};const pace=raceAnalysis(a,meta);const timing=addTimingProfiles(a,meta);const rankScore=r=>Math.max(0,100*(1-(r-1)/12));a.forEach(h=>{h.score=advancedScore(h,rankScore);h.weight=Math.exp((h.score-50)/20)});let tw=a.reduce((s,h)=>s+h.weight,0),implied=haveOdds?a.reduce((s,h)=>s+1/h.odds,0):1;a.forEach(h=>{h.p=(1-market)*h.weight/tw+market*(haveOdds?1/h.odds/implied:0);h.place=0;h.ev=h.odds===null?null:h.p*h.odds;h.popularity=h.odds===null?null:1+a.filter(other=>other.odds!==null&&other.odds<h.odds).length});let maps={馬連:new Map,ワイド:new Map,三連複:new Map,三連単:new Map};let add=(kind,nums,p)=>{let key=nums.join('-');maps[kind].set(key,(maps[kind].get(key)||0)+p)};let combo=(...n)=>n.sort((x,y)=>x-y);let placeN=a.length<5?0:a.length<=7?2:3;
 for(let i of a){if(placeN)i.place+=i.p;for(let j of a){if(j===i)continue;let p2=i.p*j.p/(1-i.p);add('馬連',combo(i.number,j.number),p2);if(placeN>=2)j.place+=p2;for(let k of a){if(k===i||k===j)continue;let p3=p2*k.p/(1-i.p-j.p);if(placeN===3)k.place+=p3;if(a.length>=3){add('ワイド',combo(i.number,j.number),p3);add('ワイド',combo(i.number,k.number),p3);add('ワイド',combo(j.number,k.number),p3);add('三連複',combo(i.number,j.number,k.number),p3);add('三連単',[i.number,j.number,k.number],p3)}}}}
 a.sort((x,y)=>y.p-x.p||x.number-y.number);const best=kind=>[...maps[kind]].sort((x,y)=>y[1]-x[1]).slice(0,3);
-const bets={'単勝':a.slice(0,3).map(h=>[String(h.number),h.p]),'複勝':placeN?[...a].sort((x,y)=>y.place-x.place).slice(0,3).map(h=>[String(h.number),h.place]):[],'馬連':a.length>=3?best('馬連'):[],'ワイド':a.length>=4?best('ワイド'):[],'三連複':a.length>=4?best('三連複'):[],'三連単':a.length>=4?best('三連単'):[]};return{a,bets,haveOdds,market,placeN,pace}}
-function renderResults(r){renderAdvanced(r.a,r.pace);$('results').innerHTML='<p class="muted">オッズ反映 '+Math.round(r.market*100)+'%'+(!r.haveOdds?'（オッズ未入力があるため能力評価のみ）':'')+' ／ '+(r.placeN?'複勝上位'+r.placeN+'着':'複勝圏計算対象外')+'</p><div class="scroll"><table><thead><tr><th>印</th><th>馬番・馬名</th><th>能力点</th><th>推定勝率</th><th>複勝圏率</th><th>推定単勝期待値</th><th>単勝オッズ</th><th>入力オッズ人気</th></tr></thead><tbody>'+r.a.map((h,i)=>'<tr><td class="rank">'+(marks[i]||'—')+'</td><td>'+h.number+'　'+esc(h.name)+'</td><td>'+h.score.toFixed(1)+'</td><td>'+pct(h.p)+' <span class="bar"><i style="width:'+Math.min(100,h.p*100)+'%"></i></span></td><td>'+(r.placeN?pct(h.place):'—')+'</td><td>'+(h.ev===null?'—':(h.ev*100).toFixed(1)+'%')+'</td><td>'+(h.odds??'—')+'</td><td>'+(h.popularity===null?'—':h.popularity+'位')+'</td></tr>').join('')+'</tbody></table></div>';
+const bets={'単勝':a.slice(0,3).map(h=>[String(h.number),h.p]),'複勝':placeN?[...a].sort((x,y)=>y.place-x.place).slice(0,3).map(h=>[String(h.number),h.place]):[],'馬連':a.length>=3?best('馬連'):[],'ワイド':a.length>=4?best('ワイド'):[],'三連複':a.length>=4?best('三連複'):[],'三連単':a.length>=4?best('三連単'):[]};return{a,bets,haveOdds,market,placeN,pace,timing}}
+function renderResults(r){renderAdvanced(r.a,r.pace);renderTiming(r.a,r.timing);$('results').innerHTML='<p class="muted">オッズ反映 '+Math.round(r.market*100)+'%'+(!r.haveOdds?'（オッズ未入力があるため能力評価のみ）':'')+' ／ '+(r.placeN?'複勝上位'+r.placeN+'着':'複勝圏計算対象外')+'</p><div class="scroll"><table><thead><tr><th>印</th><th>馬番・馬名</th><th>能力点</th><th>推定勝率</th><th>複勝圏率</th><th>推定単勝期待値</th><th>単勝オッズ</th><th>入力オッズ人気</th></tr></thead><tbody>'+r.a.map((h,i)=>'<tr><td class="rank">'+(marks[i]||'—')+'</td><td>'+h.number+'　'+esc(h.name)+'</td><td>'+h.score.toFixed(1)+'</td><td>'+pct(h.p)+' <span class="bar"><i style="width:'+Math.min(100,h.p*100)+'%"></i></span></td><td>'+(r.placeN?pct(h.place):'—')+'</td><td>'+(h.ev===null?'—':(h.ev*100).toFixed(1)+'%')+'</td><td>'+(h.odds??'—')+'</td><td>'+(h.popularity===null?'—':h.popularity+'位')+'</td></tr>').join('')+'</tbody></table></div>';
 $('bets').innerHTML=Object.entries(r.bets).map(([k,arr])=>'<div class="bet"><span class="pill">'+k+'</span>'+(!arr.length?'<p class="muted">対象外（頭数不足）</p>':arr.map(([t,p],i)=>'<div style="margin-top:8px">'+(i===0?'<strong>':'<span>')+esc(t)+(i===0?'</strong>':'</span>')+' <small>'+pct(p)+'</small> <button data-kind="'+k+'" data-ticket="'+esc(t)+'">記録へ</button></div>').join(''))+'</div>').join('')}
-$('analyze').onclick=()=>{try{result=calculate(horses,+$('marketWeight').value);renderResults(result);$('error').textContent='計算完了（'+result.a.length+'頭）'}catch(e){invalidate();$('error').textContent=e.message}};
+$('analyze').onclick=()=>{try{result=calculate(horses,+$('marketWeight').value);rememberTiming(horses);renderResults(result);persist();$('error').textContent='計算完了（'+result.a.length+'頭）'}catch(e){invalidate();$('error').textContent=e.message}};
 $('bets').onclick=e=>{if(e.target.dataset.kind){$('kind').value=e.target.dataset.kind;$('ticket').value=e.target.dataset.ticket;$('stake').focus()}};
 function renderHistory(){const done=records.filter(r=>r.payout!==null),stake=done.reduce((s,r)=>s+r.stake,0),pay=done.reduce((s,r)=>s+r.payout,0),pending=records.length-done.length;$('summary').innerHTML=[['確定購入額',yen(stake)],['確定払戻額',yen(pay)],['収支',yen(pay-stake)],['回収率',stake?(pay/stake*100).toFixed(1)+'%':'—'],['的中率',done.length?(done.filter(r=>r.payout>0).length/done.length*100).toFixed(1)+'%':'—'],['未確定',pending+'件']].map(([k,v])=>'<div class="card"><small>'+k+'</small><b>'+v+'</b></div>').join('');$('history').innerHTML=records.length?records.map((r,i)=>'<tr><td>'+esc(r.date)+'<br>'+esc(r.race)+'</td><td>'+esc(r.kind)+'</td><td>'+esc(r.ticket)+'</td><td>'+yen(r.stake)+'</td><td>'+(r.payout===null?'未確定':yen(r.payout))+'</td><td>'+(r.payout===null?'—':yen(r.payout-r.stake))+'</td><td><button data-edit="'+i+'">払戻編集</button> <button class="danger" data-remove="'+i+'">削除</button></td></tr>').join(''):'<tr><td colspan="7" class="muted">記録はまだありません</td></tr>'}
 function money(v,optional){if(v===''&&optional)return null;if(v===''||!Number.isSafeInteger(Number(v))||Number(v)<0)throw Error('金額は0以上の整数にしてください');return Number(v)}
@@ -536,7 +663,7 @@ $('saveBet').onclick=()=>{try{let ticket=$('ticket').value.trim();if(!ticket)thr
 $('history').onclick=e=>{let d=e.target.dataset;if(d.edit!==undefined){let i=+d.edit,v=prompt('払戻金額（円）。未確定に戻す場合は空欄',records[i].payout??'');if(v!==null)try{records[i].payout=money(v,true);renderHistory();persist()}catch(err){$('recordStatus').textContent=err.message}}if(d.remove!==undefined&&confirm('この記録を削除しますか？')){records.splice(+d.remove,1);renderHistory();persist()}};
 const csvCell=v=>{let t=String(v??'');if(/^[=+\-@\t\r]/.test(t))t="'"+t;return '"'+t.replaceAll('"','""')+'"'};
 $('csvOut').onclick=()=>download('jra_history.csv','\uFEFF'+[['日付','レース','馬券','買い目','購入','払戻','収支'],...records.map(r=>[r.date,r.race,r.kind,r.ticket,r.stake,r.payout,r.payout===null?'':r.payout-r.stake])].map(r=>r.map(csvCell).join(',')).join('\r\n'),'text/csv;charset=utf-8');
-$('backup').onclick=()=>download('jra_backup.json',JSON.stringify({race:Object.fromEntries(raceKeys.map(k=>[k,$(k).value])),horses,records,predictions,source},null,2),'application/json');
+$('backup').onclick=()=>download('jra_backup.json',JSON.stringify({race:Object.fromEntries(raceKeys.map(k=>[k,$(k).value])),horses,records,predictions,timingSamples,timingManual,source},null,2),'application/json');
 $('restore').onchange=async e=>{try{if(e.target.files[0]&&confirm('現在のデータをバックアップで置き換えますか？'))restoreState(JSON.parse(await e.target.files[0].text()))}catch(err){$('recordStatus').textContent=err.message}e.target.value=''};
 const VERIFY_KINDS=['単勝','複勝','馬連','ワイド','三連複','三連単'];
 function normalizePredictions(items){
@@ -610,5 +737,5 @@ $('deletePrediction').onclick=()=>{if(!predictions.length)return;const i=Number(
 $('verifyCsv').onclick=()=>download('jra_prediction_check.csv','\uFEFF'+[['レース','保存時刻','本命','推定勝率','確定着順','単勝払戻(100円あたり)',...VERIFY_KINDS],...predictions.map(p=>[p.label,p.saved,p.runners[0].number,p.runners[0].p,p.order?.join('-'),p.winPayout,...VERIFY_KINDS.map(k=>verificationHit(p,k)===null?'未確定・対象外':verificationHit(p,k)?'的中':'不的中')])].map(r=>r.map(csvCell).join(',')).join('\r\n'),'text/csv;charset=utf-8');
 
 try{let saved=localStorage.getItem(KEY);if(saved)restoreState(JSON.parse(saved))}catch(e){$('recordStatus').textContent='保存データを復元できませんでした';}
-renderHorses();renderHistory();renderVerification();
+renderHorses();renderHistory();renderVerification();renderTimingSettings();
 </script></body></html>
